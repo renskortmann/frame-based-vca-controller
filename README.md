@@ -888,10 +888,10 @@ pip install -e ".[report]"
 python tools/shaker_comparison.py --out "<Nextcloud folder>/Shakers/shaker_comparison.pdf"
 ```
 
-`tools/client_options_deck.py` built the first draft of the shaker and controller options
-presentation from the same shaker data. The deck has since been edited by hand in the Nextcloud
-folder (`Controller + DAQ + accelerometers/shaker_controller_options_draft.pptx`); do not rerun the script over
-it, because that would overwrite the edits.
+The first draft of the shaker and controller options presentation was built from the same
+shaker data by `client_options_deck.py`, which now sits next to the deck in the Nextcloud folder
+(`Controller + DAQ + accelerometers/`). The deck has since been edited by hand; do not rerun the
+script over it, because that would overwrite the edits.
 
 ## Development
 
