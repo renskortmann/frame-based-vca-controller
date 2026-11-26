@@ -388,7 +388,7 @@ tested on hardware yet. User's choices: all seven in milestones; channel sets in
 - **Still to do or check on hardware.** A 4-channel NiDaq run (channel order, per-channel IEPE);
   the 8230 at 2.1 mA; the PFI 4 -> PFI 0 trigger and `ai_conv_rate` on the USB-6211; the bridge
   amplifier (model, filter below fs/2); beam profiles (sine breakpoints, `ringdown_s` > 5 s);
-  the antiresonance/force behaviour on the setup. Not implemented yet (proposal v2, section 6
+  the antiresonance/force behaviour on the setup. Not implemented yet (proposal v2, Appendix E
   item 8): reading the Q2's HDF5 files into `vcactl.analysis`, the cosine correction, and
   aligning the Q2 record with the USB-4431's by the force both record (like analysis/sync.py
   does for the USB-6211 with the drive signal); the Q2's start pulse goes to a spare USB-6211
