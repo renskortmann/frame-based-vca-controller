@@ -399,3 +399,25 @@ tested on hardware yet. User's choices: all seven in milestones; channel sets in
   the held mode. Not finer control lines: 0.05 Hz at 51.2 kS/s is a 2^20 frame, > 5 min per
   correction, safety checks every 10 s. The P-2000 shorts the coil in ring-down: c = (Bl)^2/R ~
   20 N s/m, about 0.02/0.09/0.17 % on free modes 1-3 (`energy` measures it).
+
+## Open issues (to address later)
+
+Found 2026-11-27 while writing the BK 4801/4812 client sheet (Nextcloud `Shakers/`).
+
+- **Pre-flight force check ignores reduced amplifier output at low frequencies.**
+  `safety.preflight_random` and `preflight_sine` compare one force (total mass x rms or
+  peak acceleration) against `force_random_rms_n` / `force_sine_peak_n`, whatever the
+  frequency. The BK 2707 gives full current (22 A rms) only from 40 Hz and 11 A at and below
+  5 Hz (nothing specified in between). So a profile below 40 Hz can pass the check while it
+  needs more force than the amplifier delivers. Example: 1 kg or more on the 4801/4812 between
+  about 20 and 40 Hz. The client sheet assumes half force below 40 Hz. Possible fix: an
+  optional frequency-dependent force derating in the shaker file (for example
+  `force_full_from_hz = 40`, `force_low_fraction = 0.5`), applied per frequency (sine: peak
+  force at each frequency; random: the force of the band below the corner against the reduced
+  rating). Only the 4801/4812 + 2707 file needs it today; check the other amplifiers' manuals.
+- **Outdated comment in `config/test_profiles/sine_sweep.toml`** (line 8): "The lowest frequency
+  must be at least 2 lines (12.2 Hz with the default settings; raise daq.decimation …)". That
+  was true with the old fixed frame size. `rates.auto_frame_size` now picks df <= f_lo / 2, so
+  `vcactl check` passes a 5 Hz sine sweep and a 5 Hz random profile on bk4801_4812 + usb4431
+  (frame 32768, df 1.56 Hz at 51.2 kS/s). Rewrite the comment: the 2-line rule only bites with
+  a fixed `control.frame_size`.
