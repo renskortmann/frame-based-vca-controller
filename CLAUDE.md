@@ -262,68 +262,19 @@ in all checks and in the simulator is `safety.payload_kg` + sensor `mass_kg`
 - Project folder (Nextcloud, synced; anything written there is shared):
   `D:\nextcloud\CITG-macrolab\Projecten\CSAA04 EPICA DP (HF Shakers Alessandro)`,
   in WSL `/mnt/d/nextcloud/CITG-macrolab/Projecten/CSAA04 EPICA DP (HF Shakers Alessandro)`.
-  - `Shakers/`: shaker and amplifier datasheets/manuals (TIRA, BK 4809, Palladium P-2000, BK 4801/4812/2707),
-    the RFQ template, the shaker comparison (`shaker_comparison.pdf`, .docx) and other candidates.
-  - `Controller + DAQ + accelerometers/`: `NI/` (NI DAQ and C Series specifications, the DAQmx
-    user manual and the OS compatibility table), `MCC DAQ/` (the DT9837 datasheet and product
-    manual), `PCB accelerometers/` (352B, 356B18, conditioners), other sensor datasheets
-    (ADXL326, optoNCDT 1220, VR9700) and the presentation below.
-  - `Ommatidia Lidar/`: Q1/Q2 lidar and VR9700 integration documents.
-  - `docs_and_feedback/`: the cantilever documents below (`cantilever_*.md` and their PDFs, the
-    purchase list) and `markdown-pdf-print.css`. Their images are in `MCAD/`, linked as
-    `../MCAD/...`.
-- Presentation for the researcher (the user's colleague in the same department; the user is the lab
-  engineer supporting them): `Controller + DAQ + accelerometers/shaker_controller_options_draft.pptx` in that folder.
-  - The user edits it by hand in PowerPoint. Always edit that file (python-pptx on a copy, then copy
-    back); never regenerate it with `tools/client_options_deck.py`, which only built the first draft
-    (with € prices and a client tone that were later removed) and would overwrite the edits.
-  - Before writing it back, check for a `~$shaker_controller_options_draft.pptx` lock file: if it
-    exists, the deck is open in PowerPoint and must be closed first.
-  - Tone: colleague to colleague ("the lab", "you"). Hardware is given in € (indicative, excl.
-    VAT; assumptions in the speaker notes); development work only as low / medium / high, never
-    in hours or rates.
-  - The 4801/4812 + 2707 runs on 230 V single-phase mains at the lab (the 4801 manual lists
-    380 V three-phase for the body; the user confirmed single-phase).
-- Cantilever damping tests for the researcher (2026-11, all in `docs_and_feedback/`): `cantilever_test_setup.md` is the
-  earlier working note; `cantilever_test_proposal.md` (2026-11-12) is the proposal to the
-  researcher, who decides the setup and tests, without lab notes (stripped 2026-11-12).
-  `cantilever_test_proposal_with_lab_notes.md` is the user's copy with the
-  `<div class="lab-note" ...>` boxes and the lab appendix (maths, glossary, the beam FE script
-  `beam.py`), for the user only. The two files are now separate: a change to the proposal must
-  be made in both (ask the user if unsure). The notes strip with
-  `sed '/<div class="lab-note"/,/^<\/div>/d'` (Lab note 1), so no line inside a note may start
-  with `</div>`. Write maths in Unicode/HTML, not LaTeX: Markdown PDF
-  doesn't render `$...$`. Page breaks come from `markdown-pdf-print.css` in the same folder, loaded
-  through `markdown-pdf.styles` in the workspace file as `docs_and_feedback/markdown-pdf-print.css`
-  (relative to the workspace folder root). `purchase_list_cantilever_setup.docx` holds the purchase list and a comparison with
-  the equipment the tests need.
-- Ommatidia's reply (2026-11-16, Grégory Pandraud to the researcher, user in Cc):
-  `docs_and_feedback/Re Revised proposal for the cantilever damping tests.eml`. Its two
-  attachments are only inside the .eml (extract them with Python's `email` module):
-  `TU_Delft_Cantilever_Setup_Summary.pdf` (their OmmPlanner check of our STEP files) and
-  `Q2_technical_questions - Replies.docx` (answers to appendix A's nine questions, noise charts).
-  Ommatidia asked for the order against quotation S00363 (not in the Nextcloud folder).
-  - Placement: Q2 30° view 1.10 m from the beam, centred 275 mm from the clamp, line 20 mm above
-    the centre line; 59 useful points 9-541 mm (9.0-9.5 mm apart), 51 up to 466 mm with the
-    magnetic assembly (the lidar-side magnets hide the last 84 mm). SpeedSync (an optional
-    single-point LDV channel recorded by the Q2) aims at the centre line at ~540 mm from 1.10 m,
-    offset 260 mm along the beam (direction not stated; read as beyond the tip). Divide
-    velocities by cos(angle): at most 1.029.
-  - Q2 analog input: one, DC-coupled, ~1.25 MΩ, ±2 V, ~100 kS/s, anti-aliased, safe to ±15 V;
-    same 125 MHz clock as the array; HDF5 export of points + analog + SpeedSync with time stamps.
-    External start only through the analog input, so the start mark is the digital-output pulse.
-  - Array noise 12 pm/√Hz above 300 Hz (280 below 100 Hz); not a limit for the tests. DOLL is
-    described as raising the bandwidth; its effect on the ±15.5 mm/s range is unconfirmed, as
-    is the 40 kHz rate.
-  - Proposal v2 (2026-11-26/27) is `cantilever_test_proposal_v2.md` plus a separate
-    `cantilever_test_proposal_v2_lab_notes.md`; the old `..._v2_with_lab_notes.md` no longer
-    exists. Its structure, design choices and the user's decisions of 2026-11-27 (clients,
-    treatment numbering, division of work, one electromagnet by default, active damping in
-    treatment 1 with a TRex-type board) are recorded in the Nextcloud project folder's
-    CLAUDE.md, where document notes belong.
-  - Code consequences not built yet: the Q2 import (Appendix E item 8, see "Still to do" below)
-    and a "magnet allowed" static digital output on the USB-6211 for the electromagnet's
-    controller (Appendix E item 9).
+  It holds the datasheets and manuals the config files come from, the design documents and the
+  presentation for the researcher.
+- Which notes go where: notes about the code in this repo (including its config files, tools,
+  tests and hardware results) go in this file; all other notes (the project folder's layout,
+  the design documents in `docs_and_feedback/`, the presentation, lab facts and people) go in
+  `CLAUDE.md` in the project folder root (the second workspace folder). Read that file before
+  working on anything in the project folder.
+- `tools/shaker_comparison.py` is imported by `client_options_deck.py` in the project folder
+  (next to the deck; it finds the repo through `VCACTL_REPO`): keep `EXTRA`, `KEYS` and
+  `payload_limit` importable.
+- Code consequences of proposal v2, not built yet: the Q2 import (Appendix E item 8, see
+  "Still to do" under "Cantilever beam test support") and a "magnet allowed" static digital
+  output on the USB-6211 for the electromagnet's controller (Appendix E item 9).
 
 ## Status
 
@@ -440,7 +391,7 @@ tested on hardware yet. User's choices: all seven in milestones; channel sets in
 - **Still to do or check on hardware.** A 4-channel NiDaq run (channel order, per-channel IEPE);
   the 8230 at 2.1 mA; the PFI 4 -> PFI 0 trigger and `ai_conv_rate` on the USB-6211; the bridge
   amplifier (model, filter below fs/2); beam profiles (sine breakpoints, `ringdown_s` > 5 s);
-  the antiresonance/force behaviour on the setup. Not implemented yet (proposal v2, section 6
+  the antiresonance/force behaviour on the setup. Not implemented yet (proposal v2, Appendix E
   item 8): reading the Q2's HDF5 files into `vcactl.analysis`, the cosine correction, and
   aligning the Q2 record with the USB-4431's by the force both record (like analysis/sync.py
   does for the USB-6211 with the drive signal); the Q2's start pulse goes to a spare USB-6211
@@ -451,3 +402,25 @@ tested on hardware yet. User's choices: all seven in milestones; channel sets in
   the held mode. Not finer control lines: 0.05 Hz at 51.2 kS/s is a 2^20 frame, > 5 min per
   correction, safety checks every 10 s. The P-2000 shorts the coil in ring-down: c = (Bl)^2/R ~
   20 N s/m, about 0.02/0.09/0.17 % on free modes 1-3 (`energy` measures it).
+
+## Open issues (to address later)
+
+Found 2026-11-27 while writing the BK 4801/4812 client sheet (Nextcloud `Shakers/`).
+
+- **Pre-flight force check ignores reduced amplifier output at low frequencies.**
+  `safety.preflight_random` and `preflight_sine` compare one force (total mass x rms or
+  peak acceleration) against `force_random_rms_n` / `force_sine_peak_n`, whatever the
+  frequency. The BK 2707 gives full current (22 A rms) only from 40 Hz and 11 A at and below
+  5 Hz (nothing specified in between). So a profile below 40 Hz can pass the check while it
+  needs more force than the amplifier delivers. Example: 1 kg or more on the 4801/4812 between
+  about 20 and 40 Hz. The client sheet assumes half force below 40 Hz. Possible fix: an
+  optional frequency-dependent force derating in the shaker file (for example
+  `force_full_from_hz = 40`, `force_low_fraction = 0.5`), applied per frequency (sine: peak
+  force at each frequency; random: the force of the band below the corner against the reduced
+  rating). Only the 4801/4812 + 2707 file needs it today; check the other amplifiers' manuals.
+- **Outdated comment in `config/test_profiles/sine_sweep.toml`** (line 8): "The lowest frequency
+  must be at least 2 lines (12.2 Hz with the default settings; raise daq.decimation …)". That
+  was true with the old fixed frame size. `rates.auto_frame_size` now picks df <= f_lo / 2, so
+  `vcactl check` passes a 5 Hz sine sweep and a 5 Hz random profile on bk4801_4812 + usb4431
+  (frame 32768, df 1.56 Hz at 51.2 kS/s). Rewrite the comment: the 2-line rule only bites with
+  a fixed `control.frame_size`.
