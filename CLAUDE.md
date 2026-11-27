@@ -315,16 +315,15 @@ in all checks and in the simulator is `safety.payload_kg` + sensor `mass_kg`
   - Array noise 12 pm/√Hz above 300 Hz (280 below 100 Hz); not a limit for the tests. DOLL is
     described as raising the bandwidth; its effect on the ±15.5 mm/s range is unconfirmed, as
     is the 40 kHz rate.
-  - `cantilever_test_proposal_v2_with_lab_notes.md` (2026-11-17) is the proposal revised for
-    this reply, for the user to validate (Lab note R lists the changes and the points to check).
-    Its client version is made only after that, with the sed command of its Lab note 1
-    (`cantilever_test_proposal_v2.md`). The 2026-11-12 files are unchanged.
-  - Design choices in v2 (ours, not Ommatidia's): the force stays on the Q2 input in every test
-    and links the two clocks (tip/drive point = [tip/F]_Q2 x [F/a]_USB-4431, each per record);
-    lidar points near the drive point can't replace the accelerometer (at ζ 0.5 % a point 5 mm
-    away moves 1.6-2.3x as much at held resonances); a one-off check with SpeedSync on the
-    drive-point accelerometer; records aligned by cross-correlating the force; a >= 1 µF film
-    capacitor as DC blocker (RF DC blocks don't pass 20 Hz).
+  - Proposal v2 (2026-11-26/27) is `cantilever_test_proposal_v2.md` plus a separate
+    `cantilever_test_proposal_v2_lab_notes.md`; the old `..._v2_with_lab_notes.md` no longer
+    exists. Its structure, design choices and the user's decisions of 2026-11-27 (clients,
+    treatment numbering, division of work, one electromagnet by default, active damping in
+    treatment 1 with a TRex-type board) are recorded in the Nextcloud project folder's
+    CLAUDE.md, where document notes belong.
+  - Code consequences not built yet: the Q2 import (Appendix E item 8, see "Still to do" below)
+    and a "magnet allowed" static digital output on the USB-6211 for the electromagnet's
+    controller (Appendix E item 9).
 
 ## Status
 
