@@ -272,9 +272,14 @@ in all checks and in the simulator is `safety.payload_kg` + sensor `mass_kg`
 - `tools/shaker_comparison.py` is imported by `client_options_deck.py` in the project folder
   (next to the deck; it finds the repo through `VCACTL_REPO`): keep `EXTRA`, `KEYS` and
   `payload_limit` importable.
-- Code consequences of proposal v2, not built yet: the Q2 import (Appendix E item 8, see
-  "Still to do" under "Cantilever beam test support") and a "magnet allowed" static digital
-  output on the USB-6211 for the electromagnet's controller (Appendix E item 9).
+- Code consequences of proposals v2/v3, not built yet: importing the measuring device's data
+  (v3 is device-neutral: the Q2's HDF5, the Railway group's PSV-400-3D export, or an in-house
+  laser line on a cDAQ-9174 with NI 9220 + NI 9234; Appendix E item 8, see "Still to do" under
+  "Cantilever beam test support"); a "magnet allowed" static digital output on the USB-6211
+  for the electromagnet's controller (item 9); a multi-sine drive with 2–4 user-set sine
+  components (item 10). Also wanted (v3 issue 6): a force limit per test, about 1.5× the
+  expected force. `safety.force_limit_n` is per settings file today, so a per-profile override
+  would be a small change.
 
 ## Status
 
