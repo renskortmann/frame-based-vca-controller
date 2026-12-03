@@ -276,7 +276,8 @@ in all checks and in the simulator is `safety.payload_kg` + sensor `mass_kg`
   (v3 is device-neutral: the Q2's HDF5, the Railway group's PSV-400-3D export, or an in-house
   laser line on a cDAQ-9174 with NI 9220 + NI 9234; Appendix E item 8, see "Still to do" under
   "Cantilever beam test support"); a "magnet allowed" static digital output on the USB-6211
-  for the electromagnet's controller (item 9); a multi-sine drive with 2–4 user-set sine
+  for the electromagnet's controller (item 9; less critical since 2026-12-03, when the
+  researchers chose passive electromagnetic damping for now, with no active control); a multi-sine drive with 2–4 user-set sine
   components (item 10). Also wanted (v3 issue 6): a force limit per test, about 1.5× the
   expected force. `safety.force_limit_n` is per settings file today, so a per-profile override
   would be a small change.
