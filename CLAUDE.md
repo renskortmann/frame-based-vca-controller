@@ -8,8 +8,17 @@ This file only records what is not obvious from the code or README.
 
 - Setup: `python -m venv .venv && .venv/bin/pip install -e ".[plot,test]"`, then `.venv/bin/pytest`.
   All tests use the simulated backend, so no hardware is needed.
+- Windows venv: a venv can't be moved, because its launchers (`pip.exe`, `pytest.exe`,
+  `vcactl.exe`) have its path built in. The checkout moved from
+  `C:\Users\rkortmann\repos_WIN11\` to `C:\Users\rkortmann\win11_repos\`, so the old `.venv`
+  failed with "Fatal error in launcher: Unable to create process using
+  '...repos_WIN11...\python.exe'". Recreated 2026-12-07 (`deactivate`; delete `.venv`;
+  `py -3.12 -m venv .venv`; `.\.venv\Scripts\Activate.ps1`; `python -m pip install -e
+  ".[plot,test]"`); pytest passes in it. After moving the checkout again, recreate the venv the
+  same way. Without a working venv, the tests also run with `$env:PYTHONPATH="src"; python -m
+  pytest`.
 - NI-DAQmx does not work under WSL2. In WSL2 always use `--sim`. OS per DAQ (NI's OS
-  compatibility table, `Controller + DAQ + accelerometers/NI/NI Hardware and Software Operating
+  compatibility table, `DAQ/NI/NI Hardware and Software Operating
   System Compatibility Data.xlsx` in the Nextcloud folder, and the DT9837 manual): USB-6211 and
   USB-4431 Windows only; PXIe-4468 and the cDAQ-9174 with NI 9232/9234/9260/9263 Windows and
   Linux; DT9837A Linux only (UL for Linux, `uldaq`; Data Translation's Windows driver is not
@@ -300,8 +309,14 @@ in all checks and in the simulator is `safety.payload_kg` + sensor `mass_kg`
   an AI-overload abort). Confirmed on the hardware (2026-10-27): peak between levels equals
   the dwell peak (0.293 vs 0.294 g, 0.540 vs 0.547 g, noise included). Ring-down
   too (2026-10-27, `ringdown`, 120 Hz, three levels): the bare 4809 stops within 3 ms (below
-  10 %), the same at every level; most likely the P-2000 holding 0 V shorts the coil (back-EMF
-  braking). The first attempt underflowed the AO (-200621): `RunLogger.timeseries` formatted
+  10 %), the same at every level. Re-analysed 2026-12-07 (damped-sinusoid fit to the
+  ringdown_L*F1.csv of `20261027-125139` and `20261028-090206`): sigma ~600 1/s, ~130 Hz
+  undamped, zeta ~0.7. The P-2000 holding 0 V shorts the coil, but that back-EMF braking is
+  only ~1/6 of it: the mass line (29 g/V) and G = 9 V/V give Bl/(R m) ~ 31.7, so the coil's
+  decay rate Bl^2/(2 R m) ~ 100 1/s (it alone would take ~23 ms to 10 %). The rest is the
+  shaker's own damping (flexures and/or eddy currents), present with any amplifier; total
+  c = 2 m sigma ~ 100-125 N s/m for m = 85-105 g. The free frequency implies ~55-70 N/mm, not
+  the datasheet's 12 N/mm (unexplained). The first attempt underflowed the AO (-200621): `RunLogger.timeseries` formatted
   the 2 s ring-down CSV (0.15 s) during the stream; it now queues it and writes on `close()`.
   Writing anything slow during the stream is unsafe: the AO queue lasts 2 half-frames (160 ms
   at 51.2 kS/s). They control the base (one AI channel); response-controlled and phase-resonant sine (as in
@@ -312,7 +327,8 @@ in all checks and in the simulator is `safety.payload_kg` + sensor `mass_kg`
   `open_loop_cal_hz`: constant drive from |H(HZ)|, no correction, no tolerance abort or settle;
   the open-loop check compares with the expected uncorrected response). Comparison only, sine
   sweeps only. `tools/report_figures.py` and `tools/iepe_startup.py` make the report figures;
-  the report is the Nextcloud `shaker_tests_2026-10-26.md` (figures in `figures/` beside it).
+  the report is the Nextcloud `Shaker tests/2026-10 BK 4809 first tests/shaker_tests_2026-10-26.md`
+  (figures in `figures/` beside it).
   Hardware comparison (2026-10-27, `sine_sweep` 0 dB, magnet mount): open loop at 1 kHz
   (17.1 mV) gave 0.11 g at 20 Hz to 0.85 g at 150 Hz, 46 % of the sweep beyond 3 dB; closed
   loop 0.498-0.505 g. The 4809's low resonance peaks at 150 Hz (broad, 100-300 Hz).
@@ -388,10 +404,11 @@ tested on hardware yet. User's choices: all seven in milestones; channel sets in
   peak and stop at the first fall below the low limit, or filter/Hilbert edge effects bias
   zeta); `damper_energy` (c_eq); notches greedy 1 dB steps, >= 3 control lines.
 - **Sensor files.** `bk8230_001`, `bk8230`, `bk8206` from HBK product data BP 2080 / BP 2078,
-  downloaded from bksv.com, not yet in the Nextcloud folder. The 8230 is +/-45 N (not 44).
+  downloaded from bksv.com; the Nextcloud `Sensors/` has `Impact hammer/bp8206.pdf` and
+  `Load cells/BK_8230-001_force_sensor.pdf`. The 8230 is +/-45 N (not 44).
   The clamp accelerometer has no file yet (`cantilever_driven` has the clamp channel commented
   out). Load cells: `k3d40_50n` (ME K3D40 50N, 1 mV/V, data sheet in the Nextcloud
-  `loadcells/`), used in `cantilever_magnets` and `cantilever_friction` (2 x 3 axes + drive_ref
+  `Sensors/Load cells/`), used in `cantilever_magnets` and `cantilever_friction` (2 x 3 axes + drive_ref
   on the USB-6211 = 7 channels at 25.6 kS/s). Its 100 mV/N assumes a bridge amplifier set to 5 V
   at 50 N (not chosen yet); the axis names lc1_x ... depend on the mounting.
 - **Still to do or check on hardware.** A 4-channel NiDaq run (channel order, per-channel IEPE);
@@ -406,8 +423,12 @@ tested on hardware yet. User's choices: all seven in milestones; channel sets in
   beam's FRF (no shaker damping); a coupled model (beam FE + 40 N/um stinger + 60 g armature)
   gives < 5 % force variation across mode 1 while the drive-point acceleration drops ~1000x at
   the held mode. Not finer control lines: 0.05 Hz at 51.2 kS/s is a 2^20 frame, > 5 min per
-  correction, safety checks every 10 s. The P-2000 shorts the coil in ring-down: c = (Bl)^2/R ~
-  20 N s/m, about 0.02/0.09/0.17 % on free modes 1-3 (`energy` measures it).
+  correction, safety checks every 10 s. In ring-down the shaker acts on the beam as a damper
+  of ~100-125 N s/m (estimate from the bare-table ring-down above; the shorted coil, (Bl)^2/R
+  ~ 20 N s/m, is only ~1/6 of it), adding about 0.1/0.4-0.5/0.8-1.0/1.1-1.3/1.1-1.3 % to free
+  modes 1-5 at 70 mm (the earlier 0.02/0.09/0.17 % counted the coil only). Measured at one
+  frequency (~130 Hz); a current-mode amplifier would remove only the coil's share. `energy`
+  (force x drive-point velocity) measures it.
 
 ## Open issues (to address later)
 

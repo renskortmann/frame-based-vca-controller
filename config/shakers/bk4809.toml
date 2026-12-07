@@ -1,5 +1,5 @@
 # Brüel & Kjær Vibration Exciter Type 4809 driven by a DAP-Audio Palladium P-2000 power amplifier.
-# Values from Shakers/BK shaker 4809.pdf (BP 0231) and Shakers/DAP-AUDIO Palladium 2000.pdf
+# Values from Shakers/BK shaker 4809.pdf (BP 0231) and Shakers/Amplifiers/DAP-AUDIO Palladium 2000.pdf
 # (Palladium Vintage series product manual) in the Nextcloud project folder.
 #
 # Amplifier setup (adjust amp_input_full_v, max_drive_v, max_drive_rms_v and [sim] together if

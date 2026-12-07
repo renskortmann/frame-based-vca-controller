@@ -106,7 +106,8 @@ Cross-file rules:
 
 The third-party datasheets and manuals (shakers, amplifiers, DAQs, sensors) are not in this
 repository. They are in the project's Nextcloud folder (`CSAA04 EPICA DP (HF Shakers
-Alessandro)`): `Shakers/` and `Controller + DAQ + accelerometers/`. The source comments in
+Alessandro)`): `Shakers/` (amplifiers in `Shakers/Amplifiers/`), `DAQ/` and `Sensors/`. The
+source comments in
 `config/shakers/*.toml`, `config/daq/*.toml` and `config/sensors/*.toml` refer to them by file
 name.
 
@@ -321,7 +322,7 @@ them with the calibration chart values.
 - `bk8230`: B&K 8230, 110 mV/N, ±45 N (reaches the Q2 lidar's ±2 V input at 18 N).
 - `bk8206`: B&K 8206 impact hammer, 22.7 mV/N, 220 N full scale, bias 10 ± 1 V.
 - `k3d40_50n`: ME-Meßsysteme K3D40 50N 3-axis strain-gauge load cell (data sheet
-  `loadcells/K3D40_50N_datasheet.pdf`), 50 N per axis, 1 mV/V. Its sensitivity at the DAQ
+  `Sensors/Load cells/K3D40_50N_datasheet.pdf`), 50 N per axis, 1 mV/V. Its sensitivity at the DAQ
   depends on the bridge amplifier: the file assumes 5 V at 50 N (100 mV/N); otherwise give each
   axis's sensitivity in the channels file. For the USB-6211 (aux DAQ).
 
@@ -890,7 +891,7 @@ python tools/shaker_comparison.py --out "<Nextcloud folder>/Shakers/shaker_compa
 
 The first draft of the shaker and controller options presentation was built from the same
 shaker data by `client_options_deck.py`, which now sits next to the deck in the Nextcloud folder
-(`Controller + DAQ + accelerometers/`). The deck has since been edited by hand; do not rerun the
+(`Controller/`). The deck has since been edited by hand; do not rerun the
 script over it, because that would overwrite the edits.
 
 ## Development

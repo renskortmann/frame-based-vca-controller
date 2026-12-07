@@ -1,7 +1,7 @@
 # ME-Meßsysteme K3D40 50N: 3-axis strain-gauge force sensor (item 4647), one file per axis use:
 # the load cells of the magnetic-damping and friction-bar treatments, recorded on the USB-6211
 # through a bridge amplifier ([aux] in config/channels/cantilever_magnets.toml and
-# cantilever_friction.toml). Values from loadcells/K3D40_50N_datasheet.pdf in the Nextcloud
+# cantilever_friction.toml). Values from Sensors/Load cells/K3D40_50N_datasheet.pdf in the Nextcloud
 # project folder (data sheet as of 12.11.2026).
 #
 # The sensitivity at the DAQ input depends on the bridge amplifier (not chosen yet):

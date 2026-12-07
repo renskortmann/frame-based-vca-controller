@@ -1,6 +1,7 @@
 # Brüel & Kjær Type 8206: impact hammer with DeltaTron (IEPE) force sensor, 22.7 mV/N.
 # Values from the HBK product data "Impact Hammers Types 8206, 8206-001, 8206-002 and 8206-003"
-# (BP 2078), downloaded from bksv.com (2026-11-12); not yet in the Nextcloud folder.
+# (BP 2078), downloaded from bksv.com (2026-11-12); in the Nextcloud project folder as
+# Sensors/Impact hammer/bp8206.pdf.
 # Recorded channel (role "hammer" in a channels file, vcactl tap).
 #
 # Not checked by the controller:
