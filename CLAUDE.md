@@ -418,7 +418,9 @@ tested on hardware yet. User's choices: all seven in milestones; channel sets in
   item 8): reading the Q2's HDF5 files into `vcactl.analysis`, the cosine correction, and
   aligning the Q2 record with the USB-4431's by the force both record (like analysis/sync.py
   does for the USB-6211 with the drive signal); the Q2's start pulse goes to a spare USB-6211
-  input as a coarse check. Needs a sample HDF5 file from Ommatidia first.
+  input as a coarse check. Ommatidia's sample HDF5 file arrived 2026-12-07; its layout and what
+  the import must add (point positions, cosine correction, analog resampling 1248/3125, quality
+  flag) are in the project folder's `CLAUDE.md`, section 5.6 "Sample HDF5 file".
 - **Physics notes kept for the analysis.** Force measured at the beam: tip/force is the free
   beam's FRF (no shaker damping); a coupled model (beam FE + 40 N/um stinger + 60 g armature)
   gives < 5 % force variation across mode 1 while the drive-point acceleration drops ~1000x at
