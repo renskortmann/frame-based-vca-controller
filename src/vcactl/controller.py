@@ -321,7 +321,9 @@ class ControllerBase:
     def _pretest_drive_rms(self) -> float:
         """Probe at PRETEST_PROBE_DB below ``pretest.drive_rms_v`` and lower the pretest drive if its
         AI peak would exceed PRETEST_RANGE_FRACTION of the AI range (the range is chosen for the
-        target level, which may be below the pretest level)."""
+        target level, which may be below the pretest level) or of the control sensor's range (a
+        resonance in the band, such as the BK 4812 head at 7.2 kHz, can push a flat pretest past
+        it, and the runtime monitor would then abort)."""
         drive = self.settings.pretest.drive_rms_v
         k = 10 ** (PRETEST_PROBE_DB / 20)
         self._new_segment("probe", 1.0)
@@ -336,7 +338,8 @@ class ControllerBase:
             if i >= n - 2:
                 peak = max(peak, sd.ai_peak_v)
         expected = peak / k              # AI peak at the full pretest drive
-        limit = PRETEST_RANGE_FRACTION * self.ai_range.range_v
+        sensor_v = self.settings.sensor.range_g_pk * self.settings.v_per_g
+        limit = PRETEST_RANGE_FRACTION * min(self.ai_range.range_v, sensor_v)
         return drive * min(1.0, limit / expected) if expected > 0 else drive
 
     def _pretest_phase(self) -> None:

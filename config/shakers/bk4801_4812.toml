@@ -7,7 +7,7 @@
 # Assumed amplifier setup (adjust amp_input_full_v, max_drive_v, max_drive_rms_v and [sim]
 # together if you use something else):
 #   OUTPUT IMPEDANCE "High" (current mode, 14 A/V), AMPLIFIER GAIN fully clockwise, signal on the
-#   DC-coupled input, CURRENT LIMIT at or below the 23 A rms head rating.
+#   DC-coupled input, CURRENT LIMIT at or below the 22 A rms on the head's plate (the manual says 23 A).
 #   Full output current is 22 A rms (40 Hz to 10 kHz), reached at 22 / 14 = 1.57 V rms input.
 #   With the gain knob turned down, the input for full output is proportionally higher.
 #   The 4801 body is blower-cooled; the ratings below assume the cooling is running.

@@ -1,0 +1,23 @@
+# Low-frequency logarithmic sine sweep at constant acceleration, for shakers that go below 20 Hz
+# (BK 4801/4812 + 2707: f_min 5 Hz). 0.1 g peak is 2.0 mm p-p at 5 Hz.
+# With f_lo = 5 Hz the automatic frame size is 32768 at 51.2 kS/s (df 1.56 Hz), so the control
+# loop is four times slower than with the 20 Hz profiles.
+# Below the suspension resonance (measured at about 60 Hz on the bare 4801/4812, 2026-12-16;
+# about 65 N/mm instead of the manual's 21 N/mm) the flexure force k * x dominates: at 5 Hz about
+# 65 N (3.8 A peak, 2.7 A rms on the 2707), while the pre-flight force check only counts m * a.
+# The 2707's current is reduced below 40 Hz (11 A at 5 Hz), above this level.
+type = "sine_sweep"
+name = "Sine sweep 5-200 Hz, 0.1 g"
+f_start_hz = 5.0
+f_end_hz = 200.0
+rate_oct_min = 1.0             # 5.3 octaves: about 5.3 min
+sweeps = 1
+
+breakpoints = [
+    { f_hz = 5.0, accel_g = 0.1 },
+    { f_hz = 200.0, accel_g = 0.1 },
+]
+
+[tolerance]
+alarm_db = 1.0
+abort_db = 3.0

@@ -254,8 +254,12 @@ in all checks and in the simulator is `safety.payload_kg` + sensor `mass_kg`
 
 - The sources are old instruction manuals (scanned with a text layer), not datasheets; the 4812
   values are in the 4801 manual, section 9.3.2.
+- The lab's head (photo of its plate, 2026-12-16: Nextcloud `Shakers/BK4812_data.jpg`): Type
+  4812, serial 574230, TH Delft inventory 021.76.0003 (Toegepaste Mechanica). Plate: current
+  limit 22 A rms (the manual says 23 A rms with cooling; the plate wins), displacement 12.7 mm,
+  head constant 2.3 in/(V s) (= 58 mm/(V s), as in the manual), bolt torque 0.35 kgm (3.4 N m).
 - Amplifier setup: OUTPUT IMPEDANCE "High" (current mode, 14 A/V), AMPLIFIER GAIN fully clockwise,
-  CURRENT LIMIT at or below the 23 A rms head rating. Full output (22 A rms) is reached at
+  CURRENT LIMIT at or below the 22 A rms on the head's plate. Full output (22 A rms) is reached at
   1.57 V rms input (`amp_input_full_v`). Current mode was chosen because the simulator models a
   current-driven shaker; in "Low" (voltage) mode the 2707 is 5 V/V and the response depends on the
   coil impedance and back-EMF, so `amp_input_full_v` and `[sim]` would need revisiting.
@@ -265,6 +269,64 @@ in all checks and in the simulator is `safety.payload_kg` + sensor `mass_kg`
   = 70 g rms. `bl_n_per_a = 17.2` is 1 / head constant (58 mm/Vs).
 - `f_min_hz = 5`: the 2707 gives full current only from 40 Hz (11 A at and below 5 Hz).
   `f_max_hz = 10000`: the 2707 full-output limit; the head resonance is at 7.2 kHz.
+- First hardware tests prepared 2026-12-16 (not run yet): test instruction in the Nextcloud
+  `Shaker tests/2026-12 BK 4801 first tests/`. The 4809 set (same profiles and levels) plus
+  `sine_sweep_lf` (5-200 Hz, 0.1 g), `ringdown_lf` (33 Hz, the estimated suspension resonance
+  on ~0.5 kg) and a voltage-mode comparison. Every step ran in the sim without an abort.
+  User's choices: CURRENT LIMIT on the 2707 at 3 A rms for these tests (set by the user
+  2026-12-16, halfway between the knob's 2 and 4 A marks; the low-frequency sweep needs ~1.2 A
+  peak of flexure force); no random profile above 3 kHz. Whether the manual's section 3.6 link
+  ("very high output impedance", oscillation in "Low") is fitted is unknown: the instruction
+  checks for oscillation at switch-on in voltage mode and skips that part if it shows.
+  Preparation done by the user 2026-12-16: bolt and sensor checked, coil resistance measured,
+  USB-4431 connected and seen by the PC; the card is serial 1DFD63D (the October 4809 card,
+  photo in the Nextcloud `DAQ/NI/NI-USB-4431-ID-sticker.jpg`).
+  2707 rear panel (photo `Shakers/Amplifiers/BK2707-back.jpg`, 2026-12-16; serial 581258,
+  inventory 021.76.0005, 1316 h): the EXCITER INTERLOCK switch sits under a screwed protective
+  cover (the user removed it 2026-12-16; found at "Bypass"), and the ACCESSORY socket has no
+  plug. Set to "In", the EXCITER lamp lit and blocked the input with the blower running, so the
+  exciter protection loop is open (likely the factory link pins 1-2 of the ACCESSORY socket is
+  missing). The instruction keeps "Bypass" and checks the blower by hand before every
+  "Load On". To restore the protection: a WK-6-32C plug with pins 1-2 linked (technician).
+  2707 gain in current mode measured by the user 2026-12-16 (function generator 30 mV rms, CURRENT
+  MONITOR 8 mV rms = 0.40 A rms, same at 1 kHz and 100 Hz): G = 13.3 A/V, 5 % below the file's
+  14 A/V; file kept (errs on the safe side).
+  Background (2026-12-16, runs 20261216-104931/-105023/-105131/-113319_record): amplifier off
+  0.5 mg rms; Power On (field, coil open) 22 mg, nearly all the 100 Hz field ripple (2707 manual
+  3.7); Load On 43 mg: plus 22 mg at 50 Hz, 7-9 mg at 150/250/450 Hz and a 3.65-3.85 kHz cluster.
+  With the gain at Reset (input blocked) the 50 Hz hum stays (27 mg), so it is the 2707's own
+  (~65 dB below full output vs >= 75 dB spec; likely aged supply capacitors), not a ground loop.
+  An earlier set of recordings (all at Load On by mistake) was deleted. Accepted for the tests:
+  alarms expected at the 50/100 Hz lines at -12/-6 dB random and near 50/100 Hz in low-level sine.
+  Pretests (2026-12-16, runs 20261216-113909 low_g and -114100 low_g_10k; the sensor-range cap
+  lowered the drive to 7.4 and 2.4 mV rms): mass line 53-56 g/V at 0.5-1 kHz (47 expected from
+  G = 13.3; moving mass ~0.43 kg); suspension resonance ~60 Hz (peak 156 g/V at 62.5 Hz), so
+  ~65 N/mm, not the manual's 21 N/mm (the 4809 also showed ~5x its datasheet stiffness);
+  `ringdown_lf` moved from 33 to 60 Hz (user). The 352B magnet on the M5 bolt resonates at
+  3.7 kHz (+28 dB) and over-reads ~3 dB at 2 kHz, 8-9 dB at 3 kHz: user chose to improve the
+  mount (stud, or wax/grease on a flat steel disc) and repeat the 10 kHz pretest before the
+  random runs. With 65 N/mm, `sine_sweep_lf` needs ~65 N (2.7 A rms) at 5 Hz.
+- Sensor mount (user, 2026-12-16): the 4812 table is anodised aluminium, so the 352B stands
+  with its magnet on a steel M5 bolt in the table insert (no stud). The 3 kHz limit of the 4809
+  magnet mount is kept until the `low_g_10k` pretest shows the bolt mount's resonance.
+- `bk4801_4812_vmode.toml` (2026-12-16, sim only): the 2707 in "Low" (voltage) mode, 5 V/V.
+  Coil + cable measured by the user 2026-12-16 (two-wire, pins 1-2 of the AMPLIFIER OUTPUT
+  plug): 0.3-0.4 ohm minus 0.1-0.2 ohm probes = 0.1-0.3 ohm, ~0.2 ohm (first guess was 0.45 ohm
+  from "220 VA into 0.5 ohm"). Drive limits use R = 0.1 ohm: `amp_input_full_v = min(10, 22 R)
+  / G` = 0.44 V rms, `max_drive_rms_v` 0.35, `max_drive_v` 1.0; `[sim] amp_gain_a_per_v` 25
+  (5 / 0.2). The voltage-mode gain check in the instruction uses 10 mV rms. Update from a
+  four-wire R or |Z| at 100 Hz. Never use one mode's file with the other mode. Prediction for
+  the hardware: the shorted coil gives (Bl)^2/R ~ 1500 N s/m (1000-3000) against ~205 N s/m
+  critical damping of the suspension, so no 33 Hz peak and an overdamped ring-down in voltage
+  mode (back-EMF is not in the simulator).
+- In the sim, the flat `low_g_10k` pretest (10 mV rms) reached 5.7 g on the 4812's 7.2 kHz
+  head resonance (Q 8) and aborted on the 352B's range. Fixed 2026-12-16:
+  `_pretest_drive_rms` now caps the probe at half the control sensor's range as well as half
+  the AI range (test `test_pretest_drive_kept_within_sensor_range`); the drive drops to ~4.5 mV.
+- Residual motion: the manuals disagree. 4801 manual section 3.13 says "0,05 mms^-2" (read
+  literally 0.05 mm/s^2, ~5 ug); the 2707 manual section 3.7 says "70 dB below full force"
+  (~30 mg on the bare table, mostly 100 Hz field ripple). The 4809 showed 1 mg rms. Measured
+  in step 5.4 of the instruction.
 
 ## Documents outside the repo
 
@@ -445,6 +507,12 @@ Found 2026-11-27 while writing the BK 4801/4812 client sheet (Nextcloud `Shakers
   `force_full_from_hz = 40`, `force_low_fraction = 0.5`), applied per frequency (sine: peak
   force at each frequency; random: the force of the band below the corner against the reduced
   rating). Only the 4801/4812 + 2707 file needs it today; check the other amplifiers' manuals.
+- **Pre-flight force check ignores the flexure force** (found 2026-12-16). The force is
+  (moving mass + payload) x a only. Below the suspension resonance the flexure force k x
+  dominates: `sine_sweep_lf` (0.1 g at 5 Hz, 1 mm peak) needs ~65 N on the 4801/4812 (measured
+  ~65 N/mm, 2026-12-16), not 0.5 N. Harmless at that level, but a stronger low-frequency profile can pass
+  the check while it needs much more force (and coil current) than computed. Possible fix: use
+  |k - m w^2| x |x| per frequency (sine), or add k x_rms to the random force.
 - **Outdated comment in `config/test_profiles/sine_sweep.toml`** (line 8): "The lowest frequency
   must be at least 2 lines (12.2 Hz with the default settings; raise daq.decimation …)". That
   was true with the old fixed frame size. `rates.auto_frame_size` now picks df <= f_lo / 2, so

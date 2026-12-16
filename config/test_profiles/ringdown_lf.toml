@@ -1,0 +1,19 @@
+# Sine dwell with ring-down near the suspension resonance of the bare BK 4801/4812, at three base
+# levels. The pretest on the hardware (2026-12-16) put that resonance at about 60 Hz (peak at
+# 62.5 Hz, 6.25 Hz lines), not the 33 Hz that the manual's 21 N/mm flexure stiffness implies.
+# After the cut the table rings at its own frequency whatever the drive frequency; the 2707 in
+# current mode leaves the coil effectively open, in voltage mode it shorts the coil.
+# See ringdown.toml for the outputs.
+type = "stepped_sine"
+name = "Ring-down at 60 Hz, 3 levels"
+frequencies_hz = [60.0]
+levels_db = [-12.0, -6.0, 0.0]
+settle_s = 2.0
+dwell_s = 3.0
+ringdown_s = 2.0
+
+breakpoints = [{ f_hz = 60.0, accel_g = 0.5 }]
+
+[tolerance]
+alarm_db = 1.0
+abort_db = 3.0

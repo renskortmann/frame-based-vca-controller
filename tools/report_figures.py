@@ -32,7 +32,8 @@ MUTED = "#8a94a0"         # limits and guides
 GRID = "#e3e7ec"
 SERIES = ["#2a78d6", "#eb6834", "#1baf7a"]    # categorical slots 1-3, fixed order
 WIDTH_IN = 16 / 2.54
-TABLE_RESONANCE_HZ = 20000.0                  # BK 4809 bare-table axial resonance (datasheet)
+TABLE_RESONANCE_HZ = 20000.0                  # fallback: BK 4809 bare-table axial resonance;
+                                              # fig_frf reads the run's shaker.armature_resonance_hz
 RAMP_TAIL_ROWS = 4            # first sweep rows whose frame still holds the end of the ramp-in
 FILTER_BAND_HZ = (20, 1000)   # band-pass for plotted time traces (removes broadband noise)
 FILTER_EDGE_S = 0.02          # start-up transient of the band-pass at a record's ends
@@ -161,11 +162,11 @@ def fig_sine(runs: list[Path], out: Path) -> None:
     save(fig, out, "sine_sweep.png")
 
 
-def mount_over_reading(f, h):
+def mount_over_reading(f, h, table_hz: float = TABLE_RESONANCE_HZ):
     """Sensor reading above the table motion (dB): |H| against its 1-2 kHz level, with the
-    bare table's small rise towards its 20 kHz resonance taken out."""
+    bare table's rise towards its axial resonance (table_hz) taken out."""
     ref = h[(f >= 1000) & (f <= 2000)].mean()
-    table = 1 / np.abs(1 - (f / TABLE_RESONANCE_HZ) ** 2)
+    table = 1 / np.abs(1 - (f / table_hz) ** 2)
     return 20 * np.log10(h / ref / table), ref
 
 
@@ -173,7 +174,9 @@ def fig_frf(run: Path, out: Path, band_hi: float = 3000.0) -> None:
     h = load_csv(run / "pretest_frf.csv")
     ok = (h["f_hz"] >= 20) & (h["drive_v2_hz"] > 1e-3 * h["drive_v2_hz"].max())
     f, mag = h["f_hz"][ok], h["h_mag_g_per_v"][ok]
-    over, mass_line = mount_over_reading(f, mag)
+    shaker = json.loads((run / "meta.json").read_text()).get("shaker", {})
+    table_hz = shaker.get("armature_resonance_hz", TABLE_RESONANCE_HZ)
+    over, mass_line = mount_over_reading(f, mag, table_hz)
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(WIDTH_IN, 5.4), constrained_layout=True,
                                    gridspec_kw={"height_ratios": [3, 2]})
     ax1.axvspan(band_hi, f[-1], color=GRID, lw=0)

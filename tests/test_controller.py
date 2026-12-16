@@ -228,6 +228,19 @@ def test_pretest_drive_kept_on_large_range():
     assert ctl.pretest_info["drive_rms_v"] == settings.pretest.drive_rms_v
 
 
+def test_pretest_drive_kept_within_sensor_range():
+    """A resonance in the band (BK 4812 head, 7.2 kHz) pushes the flat pretest on a 10 V range
+    past the PCB 352B's 5 g; the probe must lower the drive instead of letting it abort."""
+    settings = load_settings()
+    assert settings.sensor.range_g_pk == 5.0
+    shaker = load_shaker("bk4801_4812")
+    profile = load_profile(PROFILES / "low_g_10k.toml")
+    ctl, backend, res = run(settings, shaker, profile, pretest_only=True, ai_range_v=10.0)
+    assert res.completed, res.reason
+    assert ctl.pretest_info["drive_rms_v"] < settings.pretest.drive_rms_v
+    assert_safe_stop(shaker, backend)
+
+
 def test_manual_range_too_small_fails_preflight():
     settings = load_settings()
     shaker = load_shaker("bk4809")
