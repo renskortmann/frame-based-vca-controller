@@ -271,7 +271,7 @@ in all checks and in the simulator is `safety.payload_kg` + sensor `mass_kg`
   `f_max_hz = 10000`: the 2707 full-output limit; the head resonance is at 7.2 kHz.
 - First hardware tests prepared 2026-12-16 (not run yet): test instruction in the Nextcloud
   `Shaker tests/2026-12 BK 4801 first tests/`. The 4809 set (same profiles and levels) plus
-  `sine_sweep_lf` (5-200 Hz, 0.1 g), `ringdown_lf` (33 Hz, the estimated suspension resonance
+  `sine_sweep_lf` (5-200 Hz; see below), `ringdown_lf` (now 60 Hz, the measured suspension resonance
   on ~0.5 kg) and a voltage-mode comparison. Every step ran in the sim without an abort.
   User's choices: CURRENT LIMIT on the 2707 at 3 A rms for these tests (set by the user
   2026-12-16, halfway between the knob's 2 and 4 A marks; the low-frequency sweep needs ~1.2 A
@@ -306,6 +306,53 @@ in all checks and in the simulator is `safety.payload_kg` + sensor `mass_kg`
   3.7 kHz (+28 dB) and over-reads ~3 dB at 2 kHz, 8-9 dB at 3 kHz: user chose to improve the
   mount (stud, or wax/grease on a flat steel disc) and repeat the 10 kHz pretest before the
   random runs. With 65 N/mm, `sine_sweep_lf` needs ~65 N (2.7 A rms) at 5 Hz.
+  Mount attempts (10 kHz pretests 2026-12-16/17): wax on the bolt head 3.6 kHz; a shorter M5
+  screw 2.7 kHz; plus a flat steel disc under the magnet: no change; screw tightened (<= 3.4 N m)
+  3.5 kHz, over-read ~0.5 dB at 1 kHz, 1.5 dB at 1.5 kHz, 4 dB at 2 kHz. The weak spot is the
+  screw-insert joint; the ~8 kHz head resonance never moved. User's decision (2026-12-17):
+  random and sine sweep tests stop at 1 kHz with new profiles `low_g_1k` (low_g's PSD, 20-1000
+  Hz, 0.31 g rms) and `sine_sweep_1k` (20-1000 Hz, 0.5 g); a stud mount later.
+  First random run at -12 dB (run 20261217-094912) aborted at once: the ramp starts 12 dB below
+  the target (20 mg rms), under the ~40 mg rms of hum in 20-1000 Hz, so the rms error was +6.3 dB.
+  User's choice: `config/settings/no_ramp.toml` (default.toml with start_level_db = 0) for the
+  -12 and -6 dB runs; 0 dB keeps the ramp. Keep no_ramp.toml equal to default.toml otherwise.
+  Possible later vcactl change: start the ramp a few dB above the pretest's noise floor.
+  Random results (runs 20261217-095410/-095516/-095629): -12 dB +0.57 dB rms (50/100 Hz lines
+  +10.5/+8.2 dB, correction at its 15 dB limit), -6 dB +0.03 dB, 0 dB +0.15 dB with all lines
+  within 1.5 dB (std 0.7 dB; 4809 Oct: +1.2 %, 0.65 dB). Sine sweeps (sine_sweep_1k): -12 dB
+  aborted at 50 Hz (100044; hum beat +4.1/-3.3 dB, vcactl chases the beat; user: accept as a
+  finding, no rerun); 0 dB max 1.3 dB at 51 Hz, else within 0.4 dB (100639, 102438 recorded);
+  open loop at 1 kHz 0.062-1.58 g (101812, recorded).
+  `sine_sweep_lf` changed 2026-12-17 (user): 1 mm p-p from 5 Hz to the 15.76 Hz crossover, then
+  0.5 g to 200 Hz (was 0.1 g, which would abort on the 50 Hz hum); full level only, ~1.35 A rms
+  below 16 Hz with the measured ~65 N/mm.
+  Run 20261217-103620: passed, within 0.5 dB except 1.2 dB at 51 Hz (hum); 5-16 Hz drive
+  ~110-120 mV pk = 1.13 A rms, i.e. ~27 N for 0.5 mm -> ~55 N/mm (consistent with the resonance).
+  Stepped sine (20261217-104237, recorded): 63 steps passed; step means within 0.1 dB (worst at
+  100 Hz), single dwell checks up to 1.35/0.70/0.36 dB at 56 Hz (hum beat, halves per level);
+  the exact-50 Hz step holds (coherent with the hum). |H| linear within 0.5 dB except at 50/100 Hz,
+  where the hum/ripple bias the estimate.
+  Ring-downs (20261217-104850 at 120 Hz, -105001 at 60 Hz): after subtracting the hum (fitted
+  50 Hz harmonics in t > 0.4 s), free decay at ~55.5 Hz undamped, sigma 44-48 1/s, zeta 0.13-0.14
+  at all levels and both drive frequencies; 10 %/5 % after ~50/65 ms (4809: 3 ms). Current mode
+  leaves the coil open, so c ~ 2 sigma m ~ 40 N s/m is the shaker's own damping (m ~0.43 kg);
+  k ~ 53 N/mm (with m 0.45-0.5 kg from the 47 g/V mass line: 55-60 N/mm, c 40-45 N s/m).
+  Voltage mode (2026-12-17; gain 5.0 V/V, |Z| 0.7 ohm at 1 kHz, 1.25 ohm at 100 Hz = back-EMF):
+  background 31 mg rms, 50 Hz hum gone (1.5 mg) but 100 Hz ripple 30 mg (21 in current mode);
+  pretest has no suspension resonance (3.5 g/V at 20 Hz, 27 g/V at 1 kHz); sine_sweep_1k max
+  0.98 dB at 101 Hz, +/-0.07 dB at 50 Hz; ring-downs without swinging. In the October band (20-1000 Hz) voltage mode at 0 dB is below 10 % after
+  4.4/6.2 ms (120/60 Hz), current mode after 43/56 ms. A slower 2-20 Hz decay shows in both modes
+  (measurement chain's AC coupling or real creep; open). Runs 20261217-110558 ... -111412.
+  Report (2026-12-17): Nextcloud `Shaker tests/2026-12 BK 4801 first tests/shaker_tests_2026-12-17.md`
+  + PDF (md2pdf.py) + `figures/`, made with `tools/report_figures.py` (options below). Only vcactl, shaker and amplifier; no cantilever content (user).
+- `tools/report_figures.py` additions (2026-12-17): `--background RUN=LABEL ...` (record spectra),
+  `--mounts RUN=LABEL ...` (over-reading per mount), `--modes-frf A B [--modes-sine C D]`,
+  `--ringdown-modes` (pairs per row), `--remove-hum` (`remove_hum`: fitted 50 Hz harmonic series
+  from t > 0.4 s, subtracted), `--ringdown-ms`, `--ref-band LO HI` (mass-line band for the
+  over-reading; 400 700 for the 4801 mount). Axes adapt to large errors; labels name the amplifier
+  mode when a sweep figure mixes modes. The 4801 report figures: `--band-hi 1000 --ref-band 400 700`,
+  `--frf` = run 20261217-085743, `--ringdown-modes` = -104850 -111325 -105001 -111412 with
+  `--remove-hum --ringdown-ms 120`.
 - Sensor mount (user, 2026-12-16): the 4812 table is anodised aluminium, so the 352B stands
   with its magnet on a steel M5 bolt in the table insert (no stud). The 3 kHz limit of the 4809
   magnet mount is kept until the `low_g_10k` pretest shows the bolt mount's resonance.

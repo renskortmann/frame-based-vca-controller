@@ -1,0 +1,18 @@
+# Sine sweep 20-1000 Hz at 0.5 g: sine_sweep.toml stopped at 1 kHz, for the BK 4801/4812 first
+# tests (2026-12-17), where the PCB 352B's magnet mount over-reads the table by about 4 dB at
+# 2 kHz (see low_g_1k.toml). See sine_sweep.toml for the breakpoint rules.
+type = "sine_sweep"
+name = "Sine sweep 20-1000 Hz, 0.5 g"
+f_start_hz = 20.0
+f_end_hz = 1000.0
+rate_oct_min = 1.0             # 5.6 octaves: about 5.6 min
+sweeps = 1
+
+breakpoints = [
+    { f_hz = 20.0, accel_g = 0.5 },
+    { f_hz = 1000.0, accel_g = 0.5 },
+]
+
+[tolerance]
+alarm_db = 1.0
+abort_db = 3.0

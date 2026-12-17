@@ -11,6 +11,16 @@ Each figure is drawn only when its inputs are given:
   ringdown.png         --ringdown <run>                    ringdown_<step>.csv, steps.csv
   card_delay.png       --delays <delays.csv>               loopback delay per rate
   iepe_startup.png     --iepe <dir>                        tools/iepe_startup.py output
+  background.png       --background <record run>=<label> ...   spectra of vcactl record runs
+  mounts.png           --mounts <pretest run>=<label> ...      sensor over-reading per mount
+  modes.png            --modes-frf <pretest> <pretest> [--modes-sine <sweep> <sweep>]
+                                                           response (and sweep error) per amplifier mode
+  ringdown_modes.png   --ringdown-modes <run> <run> [<run> <run>]   ring-downs side by side
+                                                           (pairs per row, e.g. current, voltage mode)
+
+--remove-hum subtracts the mains hum (a fitted 50 Hz harmonic series) from the ring-down records
+before plotting; --ringdown-ms sets how long after the cut they are shown; --ref-band sets the band
+of the mass line that the sensor over-reading is measured against.
 
 usage: python tools/report_figures.py --out figures --random r1 r2 r3 --sine s1 s2 ...
 """
@@ -61,10 +71,45 @@ def sweep_rows(run: Path) -> dict:
     return {c: np.array([float(r[c]) for r in rows]) for c in cols}
 
 
-def level_label(run: Path) -> str:
+def mode_label(run: Path) -> str:
+    """'voltage mode' or 'current mode' for runs of a shaker file that names its amplifier mode."""
+    name = json.loads((run / "meta.json").read_text()).get("shaker", {}).get("name", "")
+    return "voltage mode" if "voltage" in name.lower() else "current mode"
+
+
+def level_label(run: Path, with_mode: bool = False) -> str:
     meta = json.loads((run / "meta.json").read_text())
     level = meta.get("level_db", 0.0)
-    return "full level (0 dB)" if level == 0 else f"{level:+g} dB"
+    text = "full level (0 dB)" if level == 0 else f"{level:+g} dB"
+    return f"{text}, {mode_label(run)}" if with_mode else text
+
+
+def split_label(arg: str) -> tuple[Path, str | None]:
+    """'path=label' -> (Path(path), label); a bare path has no label."""
+    path, _, label = arg.partition("=")
+    return Path(path), (label or None)
+
+
+def remove_hum(t: np.ndarray, y: np.ndarray, quiet_after_s: float = 0.4,
+               harmonics: int = 9) -> np.ndarray:
+    """Subtract the mains hum: a 50 Hz harmonic series fitted (frequency 49.9-50.1 Hz, all
+    amplitudes and phases) where the record is quiet (t > quiet_after_s), then removed from the
+    whole record. Used for ring-downs on an amplifier with hum (BK 2707)."""
+    sel = t > quiet_after_s
+    best = None
+    for f0 in np.arange(49.90, 50.10, 0.002):
+        basis = [fn(2 * np.pi * f0 * h * t) for h in range(1, harmonics + 1) for fn in (np.sin, np.cos)]
+        a = np.column_stack(basis + [np.ones_like(t)])
+        c = np.linalg.lstsq(a[sel], y[sel], rcond=None)[0]
+        r = float(np.sum((y[sel] - a[sel] @ c) ** 2))
+        if best is None or r < best[0]:
+            best = (r, a @ c)
+    return y - best[1]
+
+
+def sym_limit(values, floor: float, margin: float = 1.15) -> float:
+    """Symmetric axis limit: at least ``floor``, else the largest |value| plus a margin."""
+    return max(floor, float(np.nanmax(np.abs(values))) * margin)
 
 
 def plain_log_ticks(axis, lo, hi) -> None:
@@ -116,17 +161,20 @@ def fig_random(runs: list[Path], out: Path) -> None:
     ax1.set_title(f"a  Random vibration at full level: measured spectrum against required")
     ax1.legend(loc="lower left", ncol=4)
 
+    errs = []
     for i, run in enumerate(runs):
         s = load_csv(run / "psd_final.csv")
         bb = s["ref_g2_hz"] > 0
         err = 10 * np.log10(s["meas_g2_hz"][bb] / s["ref_g2_hz"][bb])
+        errs.append(err)
         ax2.plot(s["f_hz"][bb], err, color=SERIES[i % 3], lw=0.8, label=level_label(run))
     for y in (-3, 3):
         ax2.axhline(y, color=MUTED, ls="--", lw=0.8)
     ax2.text(f[0] * 1.05, 3.15, "tolerance ±3 dB", color=MUTED, fontsize=7, va="bottom")
     ax2.axhline(0, color=INK, lw=0.6)
     log_freq_axis(ax2, f[0], f[-1])
-    ax2.set_ylim(-4, 4)
+    lim = sym_limit(np.concatenate(errs), 4.0)
+    ax2.set_ylim(-lim, lim)
     ax2.set_ylabel("deviation from required (dB)")
     ax2.set_title("b  Deviation per frequency at each level")
     ax2.legend(loc="lower left", ncol=3)
@@ -136,19 +184,27 @@ def fig_random(runs: list[Path], out: Path) -> None:
 def fig_sine(runs: list[Path], out: Path) -> None:
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(WIDTH_IN, 5.0), constrained_layout=True)
     lo, hi = np.inf, 0.0
+    modes = {mode_label(r) for r in runs}
+    errs = []
     for i, run in enumerate(runs):
         s = sweep_rows(run)
-        lo, hi = min(lo, s["f_hz"].min()), max(hi, s["f_hz"].max())
+        meta = json.loads((run / "meta.json").read_text())
+        f_end = meta.get("profile", {}).get("f_end_hz") or s["f_hz"].max()
+        lo, hi = min(lo, s["f_hz"].min()), max(hi, f_end)
+        name = level_label(run, with_mode=len(modes) > 1)
+        if s["f_hz"].max() < 0.95 * f_end:                       # the run stopped early
+            name += f", stopped at {s['f_hz'].max():.0f} Hz"
+        errs.append(s["err_db"])
         ax1.plot(s["f_hz"], -s["err_db"], color=SERIES[i % 3], lw=0.9,
-                 label=f"{level_label(run)}, {s['ref_pk_g'].max():.3g} g")
-        ax2.plot(s["f_hz"], s["drive_pk_v"] * 1000, color=SERIES[i % 3], lw=1.0,
-                 label=level_label(run))
+                 label=f"{name}, {s['ref_pk_g'].max():.3g} g")
+        ax2.plot(s["f_hz"], s["drive_pk_v"] * 1000, color=SERIES[i % 3], lw=1.0, label=name)
     for y in (-1, 1):
         ax1.axhline(y, color=MUTED, ls="--", lw=0.8)
-    ax1.text(lo * 1.05, 1.03, "alarm limit ±1 dB (the run stops at ±3 dB)",
-             color=MUTED, fontsize=7, va="bottom")
+    ax1.text(hi * 0.97, 1.03, "alarm limit ±1 dB (the run stops at ±3 dB)",
+             color=MUTED, fontsize=7, va="bottom", ha="right")
     ax1.axhline(0, color=INK, lw=0.6)
-    ax1.set_ylim(-1.4, 1.4)
+    lim = sym_limit(np.concatenate(errs), 1.4)
+    ax1.set_ylim(-lim, lim)
     log_freq_axis(ax1, lo, hi)
     ax1.set_ylabel("deviation from required (dB)")
     ax1.set_title("a  Sine sweep: measured amplitude against required")
@@ -162,34 +218,34 @@ def fig_sine(runs: list[Path], out: Path) -> None:
     save(fig, out, "sine_sweep.png")
 
 
-def mount_over_reading(f, h, table_hz: float = TABLE_RESONANCE_HZ):
-    """Sensor reading above the table motion (dB): |H| against its 1-2 kHz level, with the
-    bare table's rise towards its axial resonance (table_hz) taken out."""
-    ref = h[(f >= 1000) & (f <= 2000)].mean()
+def mount_over_reading(f, h, table_hz: float = TABLE_RESONANCE_HZ, ref_band=(1000.0, 2000.0)):
+    """Sensor reading above the table motion (dB): |H| against its level in ref_band (default
+    1-2 kHz; lower it when the mount resonance is low), with the bare table's rise towards its
+    axial resonance (table_hz) taken out."""
+    ref = h[(f >= ref_band[0]) & (f <= ref_band[1])].mean()
     table = 1 / np.abs(1 - (f / table_hz) ** 2)
     return 20 * np.log10(h / ref / table), ref
 
 
-def fig_frf(run: Path, out: Path, band_hi: float = 3000.0) -> None:
+def fig_frf(run: Path, out: Path, band_hi: float = 3000.0, ref_band=(1000.0, 2000.0)) -> None:
     h = load_csv(run / "pretest_frf.csv")
     ok = (h["f_hz"] >= 20) & (h["drive_v2_hz"] > 1e-3 * h["drive_v2_hz"].max())
     f, mag = h["f_hz"][ok], h["h_mag_g_per_v"][ok]
     shaker = json.loads((run / "meta.json").read_text()).get("shaker", {})
     table_hz = shaker.get("armature_resonance_hz", TABLE_RESONANCE_HZ)
-    over, mass_line = mount_over_reading(f, mag, table_hz)
+    over, mass_line = mount_over_reading(f, mag, table_hz, ref_band)
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(WIDTH_IN, 5.4), constrained_layout=True,
                                    gridspec_kw={"height_ratios": [3, 2]})
     ax1.axvspan(band_hi, f[-1], color=GRID, lw=0)
     ax1.text(band_hi * 1.08, mag.min() * 1.05, "above the test band\n(magnet mount)",
              color=MUTED, fontsize=7, va="bottom")
-    ax1.axhline(mass_line, color=MUTED, ls="--", lw=0.8)
-    ax1.text(25, mass_line * 1.12, f"expected from the datasheets: {mass_line:.0f} g/V",
-             color=MUTED, fontsize=7)
+    ax1.axhline(mass_line, color=MUTED, ls="--", lw=0.8,
+                label=f"mass line ({ref_band[0]:g}-{ref_band[1]:g} Hz): {mass_line:.0f} g/V")
     ax1.plot(f, mag, color=SERIES[0], lw=1.2)
     low = (f > 50) & (f < 1000)
     k1 = np.flatnonzero(low)[np.argmax(mag[low])]
     k2 = int(np.argmax(mag))
-    ax1.annotate(f"shaker resonance\n{f[k1]:.0f} Hz", (f[k1], mag[k1]), xytext=(f[k1] * 0.35, mag[k1] * 2.6),
+    ax1.annotate(f"shaker resonance\n{f[k1]:.0f} Hz", (f[k1], mag[k1]), xytext=(f[k1] * 2.0, mag[k1] * 2.6),
                  fontsize=7, arrowprops={"arrowstyle": "-", "color": MUTED, "lw": 0.6})
     ax1.annotate(f"accelerometer on its magnet\n{f[k2] / 1000:.1f} kHz",
                  (f[k2], mag[k2]), xytext=(f[k2] * 0.25, mag[k2] * 0.9), fontsize=7, ha="right",
@@ -199,17 +255,20 @@ def fig_frf(run: Path, out: Path, band_hi: float = 3000.0) -> None:
     plain_log_ticks(ax1.yaxis, *ax1.get_ylim())
     ax1.set_ylabel("acceleration per drive volt (g/V)")
     ax1.set_title("a  Shaker response measured in the pretest")
+    ax1.legend(loc="upper left")
 
-    m = (f >= 1500) & (f <= 5000)
+    x0, x1 = min(1500.0, band_hi / 2), 5000.0
+    m = (f >= x0) & (f <= x1)
+    top = max(5.5, min(float(np.max(over[m])), 30.0) + 0.5)
     ax2.plot(f[m], over[m], color=SERIES[1], lw=1.2)
     ax2.axhline(3, color=MUTED, ls="--", lw=0.8)
-    ax2.text(1550, 3.15, "tolerance 3 dB", color=MUTED, fontsize=7, va="bottom")
+    ax2.text(x0 * 1.03, 3 + top * 0.03, "tolerance 3 dB", color=MUTED, fontsize=7, va="bottom")
     ax2.axvline(band_hi, color=INK, lw=0.8)
-    ax2.text(band_hi * 0.98, 5.2, f"upper limit of the tests\n{band_hi / 1000:g} kHz",
-             color=INK, fontsize=7, ha="right", va="top")
+    ax2.text(band_hi * 1.02, top * 0.95, f"upper limit of the tests\n{band_hi / 1000:g} kHz",
+             color=INK, fontsize=7, ha="left", va="top")
     ax2.axhline(0, color=INK, lw=0.6)
-    ax2.set_xlim(1500, 5000)
-    ax2.set_ylim(-0.5, 5.5)
+    ax2.set_xlim(x0, x1)
+    ax2.set_ylim(-0.5, top)
     ax2.set_xlabel("frequency (Hz)")
     ax2.set_ylabel("sensor over-reads (dB)")
     ax2.set_title("b  Error caused by the magnet mount (the table gets this much less)")
@@ -313,8 +372,14 @@ def fig_stepped(run: Path, out: Path) -> None:
                         label=f"{name} vs {levels[0]:+g} dB")
     # zoomed in: the ±1 dB alarm limit would hide the ranges, so it is only named
     span = max(np.max(np.abs(ax_err.get_ylim())), 0.02) * 1.3
-    ax_err.text(f.min(), span * 0.97, "alarm limit ±1 dB, far outside this scale",
-                color=MUTED, fontsize=7, va="top")
+    if span > 1.0:
+        for y in (-1, 1):
+            ax_err.axhline(y, color=MUTED, ls="--", lw=0.8)
+        ax_err.text(f.max(), 1.03, "alarm limit ±1 dB", color=MUTED, fontsize=7, va="bottom",
+                    ha="right")
+    else:
+        ax_err.text(f.min(), span * 0.97, "alarm limit ±1 dB, far outside this scale",
+                    color=MUTED, fontsize=7, va="top")
     ax_err.axhline(0, color=INK, lw=0.6)
     ax_err.set_ylim(-span, span)
     ax_err.set_ylabel("deviation from required (dB)")
@@ -328,7 +393,9 @@ def fig_stepped(run: Path, out: Path) -> None:
     ax_h.set_ylabel("acceleration per drive volt (g/V)")
     ax_h.set_title("c  Shaker response")
     ax_lin.axhline(0, color=INK, lw=0.6)
-    ax_lin.set_ylim(-0.5, 0.5)
+    lin = [line.get_ydata() for line in ax_lin.get_lines() if len(line.get_ydata()) > 2]
+    lim = sym_limit(np.concatenate(lin), 0.5) if lin else 0.5
+    ax_lin.set_ylim(-lim, lim)
     ax_lin.set_ylabel("response vs lowest level (dB)")
     ax_lin.set_title("d  Linearity")
     for ax in axes.flat:
@@ -411,18 +478,23 @@ def fig_stepped_time(run: Path, out: Path) -> None:
     save(fig, out, "stepped_sine_time.png")
 
 
-def fig_ringdown(run: Path, out: Path) -> None:
+def ringdown_trace(run: Path, step: str, fs: float, hum: bool) -> tuple[np.ndarray, np.ndarray]:
+    d = load_csv(run / f"ringdown_{step}.csv")
+    y = remove_hum(d["t_s"], d["response_g"]) if hum else d["response_g"]
+    return d["t_s"], bandpass(y, fs)
+
+
+def fig_ringdown(run: Path, out: Path, hum: bool = False, window_ms: float = 30.0) -> None:
     with open(run / "steps.csv") as fh:
         steps = list(csv.DictReader(fh))
     fs = json.loads((run / "meta.json").read_text())["settings"]["daq"]["fs_io_hz"]
     fig, (ax_n, ax_l) = plt.subplots(1, 2, figsize=(WIDTH_IN, 2.9), constrained_layout=True,
                                      gridspec_kw={"width_ratios": [1.3, 1]})
     for i, s in enumerate(steps):
-        d = load_csv(run / f"ringdown_{s['step']}.csv")
-        t, y = d["t_s"], bandpass(d["response_g"], fs)
+        t, y = ringdown_trace(run, s["step"], fs, hum)
         amp = float(s["meas_pk_g"])
         sign = np.sign(y[np.argmin(np.abs(t - 0.001))])    # cut on a rising or falling edge
-        m = (t > -0.03) & (t < 0.03)
+        m = (t > -min(window_ms, 30.0) / 1000) & (t < window_ms / 1000)
         ax_n.plot(t[m] * 1000, sign * y[m] / amp, color=SERIES[i], lw=1.0, label=f"{amp:.3g} g")
         if i == len(steps) - 1:
             m = (t > t[0] + FILTER_EDGE_S) & (t < t[-1] - FILTER_EDGE_S)
@@ -434,7 +506,7 @@ def fig_ringdown(run: Path, out: Path) -> None:
         ax.axvline(0, color=INK, lw=0.8)
         ax.axhline(0, color=INK, lw=0.5)
     ax_n.text(0.6, 1.02, "drive cut", color=INK, fontsize=7, va="bottom")
-    ax_n.set_xlim(-30, 30)
+    ax_n.set_xlim(-min(window_ms, 30.0), window_ms)
     ax_n.set_ylim(-1.15, 1.25)
     ax_n.set_xlabel("time from the cut (ms)")
     ax_n.set_ylabel("acceleration / amplitude")
@@ -444,6 +516,125 @@ def fig_ringdown(run: Path, out: Path) -> None:
     ax_l.set_xlabel("time from the cut (s)")
     ax_l.set_ylabel("acceleration (g)")
     save(fig, out, "ringdown.png")
+
+
+def fig_background(items: list[tuple[Path, str | None]], out: Path) -> None:
+    """Acceleration spectra (Welch, df 1.56 Hz) of vcactl record runs, e.g. amplifier off/on."""
+    from scipy import signal
+
+    fig, ax = plt.subplots(figsize=(WIDTH_IN, 3.4), constrained_layout=True)
+    for i, (run, label) in enumerate(items):
+        meta = json.loads((run / "meta.json").read_text())
+        fs = meta["raw"]["fs_hz"]
+        x = np.fromfile(run / "raw.f32", dtype=np.float32).reshape(-1, len(meta["raw"]["columns"]))[:, 0]
+        x = x[int(fs):].astype(float)                       # skip the first second
+        f, p = signal.welch(x - x.mean(), fs, nperseg=32768)
+        m = (f >= 10) & (f <= 10000)
+        rms = np.sqrt(np.sum(p[m]) * (f[1] - f[0])) * 1000
+        ax.plot(f[m], np.sqrt(p[m]), color=(SERIES + [INK])[i % 4], lw=0.7,
+                label=f"{label or run.name}: {rms:.1f} mg rms")
+    ax.set_yscale("log")
+    log_freq_axis(ax, 10, 10000)
+    ax.set_ylabel("acceleration (g/√Hz)")
+    ax.set_title("Background vibration on the shaker table, no drive (10 Hz - 10 kHz)")
+    ax.legend(loc="upper right")
+    save(fig, out, "background.png")
+
+
+def fig_mounts(items: list[tuple[Path, str | None]], out: Path, band_hi: float,
+               ref_band=(1000.0, 2000.0)) -> None:
+    """Sensor over-reading (mount_over_reading) of several pretests, one per sensor mount."""
+    fig, ax = plt.subplots(figsize=(WIDTH_IN, 3.2), constrained_layout=True)
+    for i, (run, label) in enumerate(items):
+        h = load_csv(run / "pretest_frf.csv")
+        shaker = json.loads((run / "meta.json").read_text()).get("shaker", {})
+        ok = (h["f_hz"] >= 20) & (h["drive_v2_hz"] > 1e-3 * h["drive_v2_hz"].max())
+        f, mag = h["f_hz"][ok], h["h_mag_g_per_v"][ok]
+        over, _ = mount_over_reading(f, mag, shaker.get("armature_resonance_hz", TABLE_RESONANCE_HZ),
+                                     ref_band)
+        m = (f >= 300) & (f <= 6000)
+        ax.plot(f[m], over[m], color=(SERIES + [INK, MUTED])[i % 5], lw=1.0, label=label or run.name)
+    for y, text in ((1, "1 dB"), (3, "3 dB tolerance")):
+        ax.axhline(y, color=MUTED, ls="--", lw=0.8)
+        ax.text(310, y + 0.3, text, color=MUTED, fontsize=7, va="bottom")
+    ax.axvline(band_hi, color=INK, lw=0.8)
+    ax.text(band_hi * 1.03, 24, f"upper limit of\nthe tests, {band_hi / 1000:g} kHz", color=INK,
+            fontsize=7, va="top")
+    ax.axhline(0, color=INK, lw=0.6)
+    log_freq_axis(ax, 300, 6000)
+    ax.set_ylim(-3, 30)
+    ax.set_ylabel("sensor over-reads the table (dB)")
+    ax.set_title("Accelerometer on its magnet: over-reading per mount")
+    ax.legend(loc="upper left", fontsize=6.5)
+    save(fig, out, "mounts.png")
+
+
+def fig_modes(frf_runs: list[Path], sine_runs: list[Path] | None, out: Path) -> None:
+    """Response (pretests) and, optionally, sine sweep error per amplifier mode."""
+    rows = 2 if sine_runs else 1
+    fig, axes = plt.subplots(rows, 1, figsize=(WIDTH_IN, 2.9 * rows), constrained_layout=True,
+                             squeeze=False)
+    ax = axes[0, 0]
+    for i, run in enumerate(frf_runs):
+        h = load_csv(run / "pretest_frf.csv")
+        ok = (h["f_hz"] >= 10) & (h["drive_v2_hz"] > 1e-3 * h["drive_v2_hz"].max())
+        ax.plot(h["f_hz"][ok], h["h_mag_g_per_v"][ok], color=SERIES[i % 3], lw=1.1, label=mode_label(run))
+    ax.set_yscale("log")
+    log_freq_axis(ax, 10, 3000)
+    plain_log_ticks(ax.yaxis, *ax.get_ylim())
+    ax.set_ylabel("acceleration per drive volt (g/V)")
+    ax.set_title("a  Shaker response in the pretest, per amplifier mode")
+    ax.legend(loc="lower right")
+    if sine_runs:
+        ax = axes[1, 0]
+        errs = []
+        for i, run in enumerate(sine_runs):
+            s = sweep_rows(run)
+            errs.append(s["err_db"])
+            ax.plot(s["f_hz"], -s["err_db"], color=SERIES[i % 3], lw=0.9, label=mode_label(run))
+        for y in (-1, 1):
+            ax.axhline(y, color=MUTED, ls="--", lw=0.8)
+        ax.axhline(0, color=INK, lw=0.6)
+        lim = sym_limit(np.concatenate(errs), 1.4)
+        ax.set_ylim(-lim, lim)
+        log_freq_axis(ax, s["f_hz"].min(), s["f_hz"].max())
+        ax.set_ylabel("deviation from required (dB)")
+        ax.set_title("b  Sine sweep at full level: amplitude against required (alarm ±1 dB)")
+        ax.legend(loc="lower right")
+    save(fig, out, "modes.png")
+
+
+def fig_ringdown_modes(runs: list[Path], out: Path, hum: bool, window_ms: float) -> None:
+    """Ring-downs side by side, two per row (e.g. current and voltage mode at one frequency),
+    each scaled by its amplitude before the cut."""
+    nrow = len(runs) // 2
+    fig, axes = plt.subplots(nrow, 2, figsize=(WIDTH_IN, 2.5 * nrow), constrained_layout=True,
+                             squeeze=False, sharey=True)
+    for k, run in enumerate(runs[:2 * nrow]):
+        ax = axes[k // 2, k % 2]
+        with open(run / "steps.csv") as fh:
+            steps = list(csv.DictReader(fh))
+        fs = json.loads((run / "meta.json").read_text())["settings"]["daq"]["fs_io_hz"]
+        for i, s in enumerate(steps):
+            t, y = ringdown_trace(run, s["step"], fs, hum)
+            amp = float(s["meas_pk_g"])
+            sign = np.sign(y[np.argmin(np.abs(t - 0.001))])
+            m = (t > -0.02) & (t < window_ms / 1000)
+            ax.plot(t[m] * 1000, sign * y[m] / amp, color=SERIES[i], lw=0.9, label=f"{amp:.3g} g")
+        ax.axvline(0, color=INK, lw=0.8)
+        ax.axhline(0, color=INK, lw=0.5)
+        for y in (-0.1, 0.1):
+            ax.axhline(y, color=MUTED, ls=":", lw=0.7)
+        ax.set_xlim(-20, window_ms)
+        ax.set_ylim(-1.3, 1.3)
+        ax.set_title(f"{'abcdefgh'[k]}  Cut at {float(steps[0]['f_hz']):.0f} Hz, {mode_label(run)}")
+        if k // 2 == nrow - 1:
+            ax.set_xlabel("time from the cut (ms)")
+        if k % 2 == 0:
+            ax.set_ylabel("acceleration / amplitude")
+        if k == 0:
+            ax.legend(loc="lower right", fontsize=6.5)
+    save(fig, out, "ringdown_modes.png")
 
 
 def fig_delays(path: Path, out: Path, used_hz: float = 51200.0) -> None:
@@ -511,6 +702,17 @@ def main() -> None:
     ap.add_argument("--iepe", type=Path)
     ap.add_argument("--band-hi", type=float, default=3000.0,
                     help="upper frequency of the tests (Hz), marked in shaker_response.png")
+    ap.add_argument("--ref-band", type=float, nargs=2, default=(1000.0, 2000.0), metavar=("LO", "HI"),
+                    help="band (Hz) of the mass line for the sensor over-reading (default 1000 2000)")
+    ap.add_argument("--background", nargs="+", metavar="RUN=LABEL")
+    ap.add_argument("--mounts", nargs="+", metavar="RUN=LABEL")
+    ap.add_argument("--modes-frf", type=Path, nargs="+")
+    ap.add_argument("--modes-sine", type=Path, nargs="+")
+    ap.add_argument("--ringdown-modes", type=Path, nargs="+")
+    ap.add_argument("--remove-hum", action="store_true",
+                    help="subtract the fitted mains hum from ring-down records before plotting")
+    ap.add_argument("--ringdown-ms", type=float, default=30.0,
+                    help="time after the cut shown in the ring-down figures (ms, default 30)")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     if args.random:
@@ -518,7 +720,7 @@ def main() -> None:
     if args.sine:
         fig_sine(args.sine, args.out)
     if args.frf:
-        fig_frf(args.frf, args.out, args.band_hi)
+        fig_frf(args.frf, args.out, args.band_hi, tuple(args.ref_band))
     if args.open and args.closed:
         fig_open_closed(args.open, args.closed, args.out)
     if args.stepped:
@@ -526,11 +728,19 @@ def main() -> None:
         if (args.stepped / "raw.f32").exists():
             fig_stepped_time(args.stepped, args.out)
     if args.ringdown:
-        fig_ringdown(args.ringdown, args.out)
+        fig_ringdown(args.ringdown, args.out, args.remove_hum, args.ringdown_ms)
     if args.delays:
         fig_delays(args.delays, args.out)
     if args.iepe:
         fig_iepe(args.iepe, args.out)
+    if args.background:
+        fig_background([split_label(a) for a in args.background], args.out)
+    if args.mounts:
+        fig_mounts([split_label(a) for a in args.mounts], args.out, args.band_hi, tuple(args.ref_band))
+    if args.modes_frf:
+        fig_modes(args.modes_frf, args.modes_sine, args.out)
+    if args.ringdown_modes:
+        fig_ringdown_modes(args.ringdown_modes, args.out, args.remove_hum, args.ringdown_ms)
 
 
 if __name__ == "__main__":
