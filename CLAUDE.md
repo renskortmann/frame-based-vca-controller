@@ -269,7 +269,7 @@ in all checks and in the simulator is `safety.payload_kg` + sensor `mass_kg`
   = 70 g rms. `bl_n_per_a = 17.2` is 1 / head constant (58 mm/Vs).
 - `f_min_hz = 5`: the 2707 gives full current only from 40 Hz (11 A at and below 5 Hz).
   `f_max_hz = 10000`: the 2707 full-output limit; the head resonance is at 7.2 kHz.
-- First hardware tests prepared 2026-12-16 (not run yet): test instruction in the Nextcloud
+- First hardware tests run 2026-12-16/17 (all steps done; results below): test instruction in the Nextcloud
   `Shaker tests/2026-12 BK 4801 first tests/`. The 4809 set (same profiles and levels) plus
   `sine_sweep_lf` (5-200 Hz; see below), `ringdown_lf` (now 60 Hz, the measured suspension resonance
   on ~0.5 kg) and a voltage-mode comparison. Every step ran in the sim without an abort.
@@ -300,7 +300,7 @@ in all checks and in the simulator is `safety.payload_kg` + sensor `mass_kg`
   alarms expected at the 50/100 Hz lines at -12/-6 dB random and near 50/100 Hz in low-level sine.
   Pretests (2026-12-16, runs 20261216-113909 low_g and -114100 low_g_10k; the sensor-range cap
   lowered the drive to 7.4 and 2.4 mV rms): mass line 53-56 g/V at 0.5-1 kHz (47 expected from
-  G = 13.3; moving mass ~0.43 kg); suspension resonance ~60 Hz (peak 156 g/V at 62.5 Hz), so
+  G = 13.3; moving mass ~0.43 kg, later 0.45-0.5 kg from the 47 g/V mass line); suspension resonance ~60 Hz (peak 156 g/V at 62.5 Hz), so
   ~65 N/mm, not the manual's 21 N/mm (the 4809 also showed ~5x its datasheet stiffness);
   `ringdown_lf` moved from 33 to 60 Hz (user). The 352B magnet on the M5 bolt resonates at
   3.7 kHz (+28 dB) and over-reads ~3 dB at 2 kHz, 8-9 dB at 3 kHz: user chose to improve the
@@ -351,13 +351,14 @@ in all checks and in the simulator is `safety.payload_kg` + sensor `mass_kg`
   `--mounts RUN=LABEL ...` (over-reading per mount), `--modes-frf A B [--modes-sine C D]`,
   `--ringdown-modes` (pairs per row), `--remove-hum` (`remove_hum`: fitted 50 Hz harmonic series
   from t > 0.4 s, subtracted), `--ringdown-ms`, `--ref-band LO HI` (mass-line band for the
-  over-reading; 400 700 for the 4801 mount). Axes adapt to large errors; labels name the amplifier
-  mode when a sweep figure mixes modes. The 4801 report figures: `--band-hi 1000 --ref-band 400 700`,
+  over-reading; 400 700 for the 4801 mount). Axes adapt to large errors; labels name the drive
+  type (current/voltage drive) when a sweep figure mixes them. The 4801 report figures: `--band-hi 1000 --ref-band 400 700`,
   `--frf` = run 20261217-085743, `--ringdown-modes` = -104850 -111325 -105001 -111412 with
   `--remove-hum --ringdown-ms 120`.
 - Sensor mount (user, 2026-12-16): the 4812 table is anodised aluminium, so the 352B stands
-  with its magnet on a steel M5 bolt in the table insert (no stud). The 3 kHz limit of the 4809
-  magnet mount is kept until the `low_g_10k` pretest shows the bolt mount's resonance.
+  with its magnet on a steel disc clamped by a short M5 screw in the table insert (no stud). The
+  screw-insert joint resonates at 2.7-3.7 kHz, so 4801 profiles stop at 1 kHz until a stud mount
+  is fitted (see the mount attempts above).
 - `bk4801_4812_vmode.toml` (2026-12-16, sim only): the 2707 in "Low" (voltage) mode, 5 V/V.
   Coil + cable measured by the user 2026-12-16 (two-wire, pins 1-2 of the AMPLIFIER OUTPUT
   plug): 0.3-0.4 ohm minus 0.1-0.2 ohm probes = 0.1-0.3 ohm, ~0.2 ohm (first guess was 0.45 ohm
@@ -375,7 +376,8 @@ in all checks and in the simulator is `safety.payload_kg` + sensor `mass_kg`
 - Residual motion: the manuals disagree. 4801 manual section 3.13 says "0,05 mms^-2" (read
   literally 0.05 mm/s^2, ~5 ug); the 2707 manual section 3.7 says "70 dB below full force"
   (~30 mg on the bare table, mostly 100 Hz field ripple). The 4809 showed 1 mg rms. Measured
-  in step 5.4 of the instruction.
+  2026-12-16: the 2707 manual is closer (22 mg field ripple, plus 22 mg 50 Hz hum in current
+  mode; see "Background" above).
 
 ## Documents outside the repo
 
@@ -453,7 +455,8 @@ in all checks and in the simulator is `safety.payload_kg` + sensor `mass_kg`
   above 1 kHz, matching the mass line of the shaker file (4.5 A/V x 6.4 N/A / 0.105 kg); it
   peaks near 150 Hz and is 8 g/V at 20 Hz (voltage drive, not in the simulator). Also passed
   at -6 dB (30 s) and 0 dB (60 s: +0.10 dB, line std 0.65 dB, no alarms, peak 2.62 g, drive
-  0.019 V rms, no clipping). The BK 4801/4812, stepped sine, ring-down and higher levels (they need a
+  0.019 V rms, no clipping). Stepped sine and ring-down followed on 2026-10-27, and the BK
+  4801/4812 + 2707 set on 2026-12-16/17 (see its section). Higher levels (they need a
   wider-range sensor) are untested on hardware.
 - The 352B is on a magnet mount (no stud available, user's choice to stay at 3 kHz,
   2026-10-26). A `low_g_10k` pretest showed a mounting resonance at 6.6 kHz (+20 dB, Q 12;
@@ -564,6 +567,14 @@ Found 2026-11-27 while writing the BK 4801/4812 client sheet (Nextcloud `Shakers
   ~65 N/mm, 2026-12-16), not 0.5 N. Harmless at that level, but a stronger low-frequency profile can pass
   the check while it needs much more force (and coil current) than computed. Possible fix: use
   |k - m w^2| x |x| per frequency (sine), or add k x_rms to the random force.
+- **`bk4801_4812.toml` still holds the manual's values** (from the 2026-12-17 report, "Still to
+  do" item 5): gain 14 A/V (measured 13.3) and flexure stiffness 21 N/mm (measured 55-60 N/mm;
+  it feeds `payload_static_max_kg` and the payload/stroke comment table). Update with the user,
+  then regenerate the payload tables and `shaker_comparison.pdf` (see "Payload limits").
+- **Ramp start below the background** (2026-12-17): random runs start 12 dB below the target;
+  on the 4801/4812 at -12 dB that is under the 2707's hum, and the run aborts on the rms error.
+  `config/settings/no_ramp.toml` is the workaround. Possible fix: start a few dB above the
+  noise floor measured in the pretest.
 - **Outdated comment in `config/test_profiles/sine_sweep.toml`** (line 8): "The lowest frequency
   must be at least 2 lines (12.2 Hz with the default settings; raise daq.decimation …)". That
   was true with the old fixed frame size. `rates.auto_frame_size` now picks df <= f_lo / 2, so
