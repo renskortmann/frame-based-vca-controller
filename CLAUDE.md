@@ -345,6 +345,8 @@ in all checks and in the simulator is `safety.payload_kg` + sensor `mass_kg`
   (measurement chain's AC coupling or real creep; open). Runs 20261217-110558 ... -111412.
   Report (2026-12-17): Nextcloud `Shaker tests/2026-12 BK 4801 first tests/shaker_tests_2026-12-17.md`
   + PDF (md2pdf.py) + `figures/`, made with `tools/report_figures.py` (options below). Only vcactl, shaker and amplifier; no cantilever content (user).
+  `mode_label` writes "current drive" / "voltage drive" (user, 2026-12-17: "mode" means a
+  vibration mode to the report's reader); the background legend sits below the plot.
 - `tools/report_figures.py` additions (2026-12-17): `--background RUN=LABEL ...` (record spectra),
   `--mounts RUN=LABEL ...` (over-reading per mount), `--modes-frf A B [--modes-sine C D]`,
   `--ringdown-modes` (pairs per row), `--remove-hum` (`remove_hum`: fitted 50 Hz harmonic series

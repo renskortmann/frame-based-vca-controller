@@ -14,9 +14,9 @@ Each figure is drawn only when its inputs are given:
   background.png       --background <record run>=<label> ...   spectra of vcactl record runs
   mounts.png           --mounts <pretest run>=<label> ...      sensor over-reading per mount
   modes.png            --modes-frf <pretest> <pretest> [--modes-sine <sweep> <sweep>]
-                                                           response (and sweep error) per amplifier mode
+                                                           response (and sweep error) per drive type
   ringdown_modes.png   --ringdown-modes <run> <run> [<run> <run>]   ring-downs side by side
-                                                           (pairs per row, e.g. current, voltage mode)
+                                                           (pairs per row, e.g. current, voltage drive)
 
 --remove-hum subtracts the mains hum (a fitted 50 Hz harmonic series) from the ring-down records
 before plotting; --ringdown-ms sets how long after the cut they are shown; --ref-band sets the band
@@ -72,9 +72,11 @@ def sweep_rows(run: Path) -> dict:
 
 
 def mode_label(run: Path) -> str:
-    """'voltage mode' or 'current mode' for runs of a shaker file that names its amplifier mode."""
+    """'voltage drive' or 'current drive' (the amplifier's output type), from the shaker file's name.
+
+    Not "mode": in a report for structural engineers that word means a vibration mode."""
     name = json.loads((run / "meta.json").read_text()).get("shaker", {}).get("name", "")
-    return "voltage mode" if "voltage" in name.lower() else "current mode"
+    return "voltage drive" if "voltage" in name.lower() else "current drive"
 
 
 def level_label(run: Path, with_mode: bool = False) -> str:
@@ -537,7 +539,7 @@ def fig_background(items: list[tuple[Path, str | None]], out: Path) -> None:
     log_freq_axis(ax, 10, 10000)
     ax.set_ylabel("acceleration (g/√Hz)")
     ax.set_title("Background vibration on the shaker table, no drive (10 Hz - 10 kHz)")
-    ax.legend(loc="upper right")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2)  # below: lines fill the plot
     save(fig, out, "background.png")
 
 
@@ -570,7 +572,7 @@ def fig_mounts(items: list[tuple[Path, str | None]], out: Path, band_hi: float,
 
 
 def fig_modes(frf_runs: list[Path], sine_runs: list[Path] | None, out: Path) -> None:
-    """Response (pretests) and, optionally, sine sweep error per amplifier mode."""
+    """Response (pretests) and, optionally, sine sweep error per drive type (current/voltage)."""
     rows = 2 if sine_runs else 1
     fig, axes = plt.subplots(rows, 1, figsize=(WIDTH_IN, 2.9 * rows), constrained_layout=True,
                              squeeze=False)
@@ -583,7 +585,7 @@ def fig_modes(frf_runs: list[Path], sine_runs: list[Path] | None, out: Path) -> 
     log_freq_axis(ax, 10, 3000)
     plain_log_ticks(ax.yaxis, *ax.get_ylim())
     ax.set_ylabel("acceleration per drive volt (g/V)")
-    ax.set_title("a  Shaker response in the pretest, per amplifier mode")
+    ax.set_title("a  Shaker response (FRF) in the pretest, per drive type")
     ax.legend(loc="lower right")
     if sine_runs:
         ax = axes[1, 0]
@@ -605,7 +607,7 @@ def fig_modes(frf_runs: list[Path], sine_runs: list[Path] | None, out: Path) -> 
 
 
 def fig_ringdown_modes(runs: list[Path], out: Path, hum: bool, window_ms: float) -> None:
-    """Ring-downs side by side, two per row (e.g. current and voltage mode at one frequency),
+    """Ring-downs side by side, two per row (e.g. current and voltage drive at one frequency),
     each scaled by its amplitude before the cut."""
     nrow = len(runs) // 2
     fig, axes = plt.subplots(nrow, 2, figsize=(WIDTH_IN, 2.5 * nrow), constrained_layout=True,
